@@ -1,0 +1,5 @@
+node_modules/
+.qa/
+*.blend1
+*.blend2
+

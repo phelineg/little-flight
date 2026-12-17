@@ -1,0 +1,3 @@
+export { Scene, PerspectiveCamera, WebGLRenderer, FogExp2, Color, Vector3, Vector2, Group, Mesh, BufferGeometry, Float32BufferAttribute, BoxGeometry, PlaneGeometry, CylinderGeometry, SphereGeometry, ConeGeometry, CircleGeometry, MeshStandardMaterial, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, HemisphereLight, DirectionalLight, DoubleSide, BackSide, CanvasTexture, RepeatWrapping, SRGBColorSpace, MathUtils, AdditiveBlending, Object3D, Sprite, SpriteMaterial, InstancedMesh, Matrix4, PCFSoftShadowMap, ShadowMaterial, WebGLRenderTarget } from 'three';
+export { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

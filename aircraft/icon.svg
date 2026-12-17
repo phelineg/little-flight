@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1048a4"/><stop offset="1" stop-color="#62d6ff"/></linearGradient>
+<linearGradient id="hull" x2="1" y2="0"><stop stop-color="#a7cae8"/><stop offset=".48" stop-color="white"/><stop offset=".72" stop-color="#f2faff"/><stop offset="1" stop-color="#8baaca"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#sky)"/>
+<circle cx="126" cy="127" r="44" fill="#ffcc44"/>
+<path fill="#fff" opacity=".22" d="M0 400L512 250V512H0Z"/>
+<g transform="rotate(43 256 256)">
+<path d="M246 357L235 650H182L222 357ZM266 357L277 650H330L290 357Z" fill="white" opacity=".67"/>
+<path d="M256 112C211 280 126 261 101 365L256 394 411 365C386 261 301 280 256 112Z" fill="#eefaff"/>
+<path d="M101 365L241 322 256 394ZM411 365L271 322 256 394Z" fill="#bad5ed"/>
+<path d="M256 -13Q204 201 256 506Q308 201 256 -13" fill="url(#hull)"/>
+<path d="M239 117L256 104 273 117 271 99 256 88 241 99Z" fill="#122d60"/>
+<path d="M256 320L265 415 256 493 247 415Z" fill="#e52b43"/>
+</g></svg>
