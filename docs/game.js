@@ -204,17 +204,21 @@ function navigation(camera){
       if(distance<1300||distance>8000)continue;
       marker.set(f.x+dx,235,f.z+dz).project(camera);
       if(marker.z>1||marker.z<0||Math.abs(marker.x)>.88||marker.y<-.65)continue;
-      pin.hidden=false;
       if(pin.dataset.port!==entry.id){
         pin.dataset.port=entry.id;pin.innerHTML=badge(entry);
         pin.setAttribute('aria-label',entry.name)
       }
-      pin.style.left=(50+50*marker.x)+'%';
-      pin.style.top=clamp(50-50*marker.y,innerWidth<541?27:13,innerWidth<541?29:22)+'%';
+      // Move one composited layer. Repainting a filtered pin via left/top
+      // can leave old edges over the WebGL canvas on iPad.
+      const narrow=innerWidth<541;
+      const x=Math.round((.5+.5*marker.x)*innerWidth);
+      const y=Math.round(clamp(.5-.5*marker.y,narrow?.27:.13,narrow?.29:.22)*innerHeight);
+      pin.style.transform=`translate3d(${x}px,${y}px,0) translateX(-50%)`;
+      if(pin.hidden)pin.hidden=false;
       return
     }
   }
-  pin.hidden=true
+  if(!pin.hidden)pin.hidden=true
 }
 function display(camera){
   navigation(camera);

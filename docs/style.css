@@ -166,9 +166,9 @@ small{font-size:clamp(13px,1.74vmin,18px);color:#dbeaf3}
  border-radius:50%;width:1.32em;color:white;background:#109466;border:2px solid white;box-shadow:0 2px 3px #16467766}
 #land{padding-right:.4em;gap:.4em}
 #place{height:76%;display:flex}
-#pin{position:absolute;background:white;padding:3px;height:clamp(40px,6.9vmin,69px);border-radius:1em;
- transform:translateX(-50%);filter:drop-shadow(0 3px 4px #163c5980);display:flex}
-#pin:after{content:"";position:absolute;left:50%;transform:translateX(-50%);top:98%;border:10px solid transparent;border-top:11px solid white}
+#pin{position:absolute;top:0;left:0;background:white;padding:3px;height:clamp(40px,6.9vmin,69px);border-radius:1em;
+ will-change:transform;box-shadow:0 3px 8px #163c5980;display:flex}
+#pin:after{content:"";position:absolute;left:calc(50% - 10px);top:98%;border:10px solid transparent;border-top:11px solid white}
 #arrived{color:#ffdc62;margin-top:-16px;font-size:21px}
 @media(max-aspect-ratio:1/1){
  #ports button{width:32%;font-size:2.55vw;height:8.6vw}
