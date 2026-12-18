@@ -16,9 +16,9 @@ const fs=require('node:fs');
   const tap=id=>p.locator('#'+id).tap();
   const ready=async()=>p.waitForSelector('#loading',{state:'hidden'});
   await p.goto(process.argv.find(arg=>arg.startsWith('http'))||'http://127.0.0.1:4197/');
-  await ready();
+  await p.waitForSelector('.pick');
   assert.equal(await p.title(),'Little Flight');
-  await shot('start');
+  await shot('hangar');
   await p.waitForFunction(()=>navigator.serviceWorker.controller);
   await p.context().setOffline(true);
   await p.reload();
@@ -26,7 +26,24 @@ const fs=require('node:fs');
   for(const name of ['islands.js','rail.js','rail.bin']){
     assert.ok(await p.evaluate(async url=>(await fetch(url)).ok,name),name+' unavailable offline');
   }
+  await p.waitForSelector('.pick');
+  assert.equal(await p.locator('.pick').count(),4);
   await p.setViewportSize({width:768,height:1024});
+  await shot('hangar-portrait');
+  const planes=['mustang','b52','blackbird','concorde'];
+  for(const id of planes){
+    const button=p.locator('[data-id="'+id+'"]');
+    assert.ok(await button.locator('img').evaluate(async el=>{await el.decode();return el.naturalWidth>0}));
+    const name=await button.innerText();
+    await button.tap();
+    await p.waitForSelector('#hud');
+    assert.equal(await p.textContent('#aircraft'),name.trim());
+    assert.equal(await p.innerText('#speed'),'0');
+    await shot('ready-'+id);
+    if(id==='concorde')break;
+    await tap('pause');
+    await tap('change');
+  }
   await shot('portrait');
   await p.setViewportSize({width:1024,height:768});
   await tap('sound');
@@ -71,6 +88,6 @@ const fs=require('node:fs');
   await tap('restart');
   assert.equal(await p.innerText('#altitude'),'0');
   assert.deepEqual(errors,[]);
-  console.log('Offline reload, camera, takeoff, pause, steering, gear, landing and restart passed.');
+  console.log('Offline selection of all four aircraft, camera, takeoff, pause, steering, gear, landing and restart passed.');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

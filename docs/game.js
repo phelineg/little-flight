@@ -2,7 +2,7 @@ import * as T from './engine.js';
 import {makeWorld,heightAt,wrap} from './world.js';
 
 import {fleet} from './fleet.js';
-const aircraft=fleet[0];
+let aircraft;
 
 const $=id=>document.getElementById(id);
 const {sin,cos,min,max,PI,hypot}=Math;
@@ -10,7 +10,7 @@ const clamp=(x,a=0,b=1)=>max(a,min(x,b));
 const smooth=(a,b,t)=>a+(b-a)*(1-Math.exp(-t));
 const rad=PI/180;
 const keys=new Set();
-let f,paused=false,transition=false,viewMode=0;
+let f,paused=true,transition=false,viewMode=0;
 function reset(){
   f={x:0,z:0,y:0,speed:0,heading:0,bank:0,pitch:0,lever:0,stickX:0,stickY:0,
     phase:'ready',gear:1,gearDown:true,angle:.82,elevation:.157,dist:78,focus:.064,time:0};
@@ -35,7 +35,7 @@ function setGear(down){
 function updateFlight(dt){
   f.time+=dt;
   if(f.phase==='landing'){
-    f.speed=max(0,f.speed-dt*(f.y>0?2:14));
+    f.speed=max(0,f.speed-dt*(f.y>0?1.8:14));
     f.z-=dt*f.speed;
     f.y=max(0,(f.z+185)*.108);
     f.pitch=smooth(f.pitch,f.y>0?.045:0,dt*3);
@@ -52,7 +52,7 @@ function updateFlight(dt){
     const flying=f.phase==='free';
     const turn=flying?f.stickX:0;
     f.bank=smooth(f.bank,-turn*.61,dt*3);
-    f.heading-=sin(f.bank)*dt*.59;
+    f.heading-=sin(f.bank)*dt*.59*(aircraft.turnRate||1);
     f.x=wrap(f.x+sin(f.heading)*dt*f.speed);
     f.z=wrap(f.z-cos(f.heading)*dt*f.speed);
     let pitch=clamp((f.speed-aircraft.rotationSpeed+17)/17)*.165;
@@ -92,11 +92,11 @@ function soundStart(){
   whine.connect(gain).connect(volume);whine.start()
 }
 function soundUpdate(){
-  if(!audio)return;
+  if(!audio||!aircraft)return;
   const now=audio.currentTime;
   const power=f.speed/aircraft.cruiseMax;
-  whine.frequency.setTargetAtTime(82+power*326,now,.24);
-  filter.frequency.setTargetAtTime(350+power*1360,now,.27);
+  whine.frequency.setTargetAtTime(aircraft?.propeller?44+power*96:82+power*326,now,.24);
+  filter.frequency.setTargetAtTime(aircraft?.propeller?270+power*470:350+power*1360,now,.27);
   volume.gain.setTargetAtTime(paused||muted||!f.speed?0:.19+.32*power,now,.17)
 }
 function pause(stop){
@@ -112,7 +112,8 @@ function approach(){
   transition=true;
   $('transition').style.opacity=1;
   setTimeout(()=>{
-    reset();Object.assign(f,{phase:'landing',z:715,y:97.2,speed:108,angle:0,pitch:.045,elevation:.264,focus:.031});
+    const speed=Math.min(108,aircraft.cruiseMin+23),distance=speed*8.3;
+    reset();Object.assign(f,{phase:'landing',z:distance-185,y:distance*.108,speed,angle:0,pitch:.045,elevation:.264,focus:.031});
     $('transition').style.opacity=0;
     transition=false
   },480)
@@ -152,6 +153,7 @@ function controls(){
   };
   function key(e){
     const k=e.key.toLowerCase();
+    if(!$('hangar').hidden||!$('loading').hidden)return;
     if(e.type==='keydown'){
       if(!e.repeat&&k==='escape'&&!transition&&f.phase!=='parked')pause(!paused);
       if(paused)return;
@@ -167,7 +169,7 @@ function controls(){
     }
   }
   window.addEventListener('keydown',key);window.addEventListener('keyup',key);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&f.phase!=='ready')pause(true)});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&f.phase!=='ready')pause(true)});
   window.addEventListener('blur',()=>{keys.clear();setStick(0,0)});
   for(const name of ['gesturestart','gesturechange','contextmenu'])document.addEventListener(name,e=>e.preventDefault(),{passive:false});
   for(let i=-9;i<82;i++){
@@ -188,7 +190,50 @@ function display(){
   $('altitude').textContent=Math.round(f.y);
   $('ribbon').style.transform='translateX('+ -((f.heading/rad%360+360)%360)*4.6+'px)'
 }
-async function run(){
+function openHangar(){
+  paused=true;
+  keys.clear();soundUpdate();
+  $('hud').hidden=true;$('hud').inert=true;
+  $('menu').hidden=true;
+  $('loading').hidden=true;
+  $('hangar').hidden=false
+}
+
+function choices(select){
+  for(const entry of fleet){
+    const button=document.createElement('button');
+    button.className='pick';button.dataset.id=entry.id;
+    const art=new Image();art.alt='';art.src=entry.id+'.webp';art.draggable=false;
+    const text=document.createElement('strong');text.textContent=entry.name;
+    const play=document.createElement('span');play.className='play';
+    play.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6q0-3 3-1.6l16 10q2 1.6 0 3.2l-16 10Q9 29 9 26Z"/></svg>';
+    button.append(art,text,play);
+    button.onclick=()=>select(entry);
+    $('choices').append(button)
+  }
+  $('change').onclick=openHangar
+}
+
+// A soft, swept silhouette at speed keeps the four blades from strobing
+// when the tablet's display rate falls below the blade passage frequency.
+function movingBlades(){
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const ctx=c.getContext('2d');ctx.translate(128,128);
+  const ink=ctx.createRadialGradient(0,0,20,0,0,127);
+  ink.addColorStop(0,'#1b2436');ink.addColorStop(.85,'#273543');
+  ink.addColorStop(.9,'#ffb82c');ink.addColorStop(1,'#ffdc6200');
+  ctx.fillStyle=ink;
+  for(let i=0;i<240;i++){
+    const a=PI*i/120;
+    ctx.globalAlpha=.13+.21*((1+cos(4*a))/2)**3;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,127,a,a+PI/120+.002);ctx.fill()
+  }
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+  return new T.Mesh(new T.PlaneGeometry(3.42,3.42),
+    new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false}))
+}
+
+function run(){
   const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.75,21000);
@@ -197,13 +242,20 @@ async function run(){
   Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:285});
   sun.shadow.normalBias=.042;sun.shadow.bias=-.0002;
   scene.add(sun,sun.target,new T.HemisphereLight(0xdfefff,0x958880,1.88));
-  $('aircraft').textContent=aircraft.name;
-  const model=await new T.GLTFLoader().loadAsync(aircraft.file);
-  const world=await makeWorld(scene,model.scene,aircraft.apronMaterials);
-  const plane=model.scene,body=new T.Group();
-  scene.add(body);body.add(plane);plane.position.y=-aircraft.centerHeight;
-  plane.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
-  const wheels=aircraft.gear.map(([name])=>plane.getObjectByName(name));
+  const models=new Map(),loader=new T.GLTFLoader();
+  // Parked Concordes and the pilot's plane share geometry but have separate transforms.
+  function load(entry){
+    if(!models.has(entry)){
+      const promise=loader.loadAsync(entry.file).then(gltf=>gltf.scene).catch(err=>{
+        models.delete(entry);throw err
+      });
+      models.set(entry,promise)
+    }
+    return models.get(entry)
+  }
+  const body=new T.Group();scene.add(body);
+  let world,wheels,propeller;
+  const blur=movingBlades();
   const glow=document.createElement('canvas');
   glow.width=glow.height=64;
   const ctx=glow.getContext('2d'),gradient=ctx.createRadialGradient(32,32,1,32,32,32);
@@ -211,9 +263,41 @@ async function run(){
   gradient.addColorStop(.54,'#ff4811a0');gradient.addColorStop(1,'#ff601000');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
   const reheat=new T.SpriteMaterial({map:new T.CanvasTexture(glow),depthWrite:false,blending:T.AdditiveBlending});
-  for(const pos of aircraft.exhausts){
-    const exhaust=new T.Sprite(reheat);
-    exhaust.position.set(...pos);exhaust.scale.setScalar(2.4);plane.add(exhaust)
+  async function select(entry){
+    if(transition||$('hangar').hidden)return;
+    $('selectionError').hidden=true;
+    $('hangar').hidden=true;$('loading').hidden=false;
+    try{
+      soundStart();
+      const [plane,airliner]=await Promise.all([load(entry),load(fleet[0])]);
+      if(!world)world=await makeWorld(scene,airliner,fleet[0].apronMaterials);
+      aircraft=entry;
+      body.clear();
+      body.add(plane);
+      plane.position.y=-entry.centerHeight;
+      plane.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+      wheels=entry.gear.map(([name])=>plane.getObjectByName(name));
+      propeller=entry.propeller?plane.getObjectByName(entry.propeller):null;
+      if(propeller){
+        blur.position.copy(propeller.position);blur.position.y-=entry.centerHeight;
+        body.add(blur)
+      }
+      for(const pos of entry.exhausts){
+        const exhaust=new T.Sprite(reheat);
+        exhaust.position.set(...pos);exhaust.position.y-=entry.centerHeight;
+        exhaust.scale.setScalar(2.4);body.add(exhaust)
+      }
+      const extent=42*entry.cameraScale;
+      Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent});
+      sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.042*entry.cameraScale;
+      $('aircraft').textContent=entry.name;
+      reset();draw(0);
+      $('hud').hidden=false;$('loading').hidden=true;
+      pause(false)
+    }catch(error){
+      console.error(error);
+      openHangar();$('selectionError').hidden=false
+    }
   }
   let scale=1;
   function resize(){
@@ -223,17 +307,28 @@ async function run(){
     renderer.setPixelRatio(min(devicePixelRatio,1.8,Math.sqrt(2350000/(innerWidth*innerHeight)))*scale);
     renderer.setSize(innerWidth,innerHeight,false)
   }
-  window.addEventListener('resize',()=>{resize();if(paused)draw(0)});resize();
-  reset();controls();
+  window.addEventListener('resize',()=>{resize();if(paused&&!$('hud').hidden)draw(0)});resize();
+  reset();controls();choices(select);
   function draw(dt){
     const boost=f.phase==='takeoff'||f.phase==='climb';
     reheat.opacity=clamp(f.speed/45)*(boost?.88:clamp((f.lever-.55)*1.1))*(.91+.09*sin(f.time*34));
-    body.position.set(f.x,f.y+aircraft.centerHeight+max(0,sin(f.pitch))*aircraft.mainAxle*f.gear,f.z);
-    body.rotation.set(f.pitch,-f.heading,f.bank,'YXZ');
+    // The Mustang rests on its tail wheel and levels as the pilot gathers speed.
+    const pitch=f.pitch+(aircraft.tailAngle||0)*clamp(1-f.speed/35)*f.gear;
+    const pivot=sin(pitch)*aircraft.mainAxle-(1-cos(pitch))*aircraft.centerHeight;
+    body.position.set(f.x,f.y+aircraft.centerHeight+pivot*clamp(1-f.y/8),f.z);
+    body.rotation.set(pitch,-f.heading,f.bank,'YXZ');
+    if(propeller){
+      blur.visible=f.speed>12;
+      propeller.visible=!blur.visible;
+      const spin=f.speed?(propeller.rotation.z+dt*min(9,f.speed*.88))%(PI*2):0;
+      propeller.rotation.z=blur.rotation.z=spin
+    }
     for(let i=0;i<wheels.length;i++){
       const g=wheels[i];
       g.visible=f.gear>0;
-      g.rotation.x=aircraft.gear[i][1]*(1-f.gear)*PI/2;
+      const angle=aircraft.gear[i][1]*(1-f.gear)*PI/2;
+      if(propeller&&i>0)g.rotation.z=angle;
+      else g.rotation.x=angle;
       g.scale.setScalar(.05+.95*f.gear)
     }
     const start=f.phase==='ready';
@@ -248,8 +343,8 @@ async function run(){
     const el=f.elevation-(start||viewMode?0:f.pitch*.68);
     const radius=aircraft.cameraScale*f.dist*max(1,camera.aspect/1.76);
     camera.position.set(sin(az)*cos(el),sin(el),cos(az)*cos(el)).multiplyScalar(radius).add(body.position);
-    camera.position.y=max(camera.position.y,4);
-    const offset=-radius*.119*sin(f.angle)*cos(f.angle);
+    camera.position.y=max(camera.position.y,4*aircraft.cameraScale);
+    const offset=-radius*(aircraft.framing??.119)*sin(f.angle)*cos(f.angle);
     camera.lookAt(f.x+offset*cos(az),body.position.y+radius*f.focus,f.z-offset*sin(az));
     camera.rotateZ(f.bank*.1);
     sun.position.copy(body.position).add(new T.Vector3(79,106,-49));
@@ -257,7 +352,7 @@ async function run(){
     world(camera,dt);
     renderer.render(scene,camera);display()
   }
-  draw(0);$('loading').hidden=true;
+
   let last=performance.now(),sample=last,frames=0;
   function loop(now){
     requestAnimationFrame(loop);
@@ -276,8 +371,9 @@ async function run(){
   }
   requestAnimationFrame(loop)
 }
-run().catch(e=>{
+try{run()}catch(e){
+  $('hangar').hidden=true;$('loading').hidden=false;
   console.error(e);
   $('status').textContent='Could not load the 3D view. Try reloading in a browser with WebGL 2.'
-});
+}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./worker.js').catch(console.warn);
