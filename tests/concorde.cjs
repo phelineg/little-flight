@@ -23,7 +23,7 @@ const fs=require('node:fs');
   await p.context().setOffline(true);
   await p.reload();
   await ready();
-  for(const name of ['islands.js','rail.js','rail.bin']){
+  for(const name of ['islands.js','rail.js','rail.bin','sky.js','rescue.glb','airliner.glb']){
     assert.ok(await p.evaluate(async url=>(await fetch(url)).ok,name),name+' unavailable offline');
   }
   await p.waitForSelector('.pick');

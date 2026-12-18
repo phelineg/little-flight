@@ -535,7 +535,7 @@ export async function makeIslands(scene,heightAt){
   forest(near,-307,-1200,155,130,220,false);
   forest(near,-348,-1542,307,142,540);
   forest(near,443,-1010,202,105,230,false);
-  forest(near,135,-1000,59,1140,770);
+  forest(near,153,-1000,35,1140,770);
   forest(near,-134,-1840,53,373,230);
   forest(near,-895,-780,129,1170,1100);
   forest(near,900,-710,126,954,930);

@@ -32,7 +32,11 @@ The camera button changes the view. The other two buttons turn sound on or off a
 
 ## What can you spot?
 
-Fly straight ahead after takeoff. Look for the railway beyond the runway, the red bridge, a lighthouse and the Ferris wheel by the beach. Keep going past the port to find the castle. Turn towards the mountains to see the smaller fishing villages, wooded slopes and sailboats.
+Watch the parallel runway on your right. Blue and orange passenger jets touch down, roll along the runway and lift off again. Look for yellow rescue helicopters above the terminals and along the coast, flocks of gulls, and white trails behind the jets crossing the islands. You can fly freely without having to dodge them.
+
+![A passenger jet passing the volcano, with gulls and a helicopter below](traffic.jpg)
+
+Fly straight ahead after takeoff. Look for the railway beyond the runway, the red bridge, a lighthouse and the Ferris wheel by the beach. Fly south from Sky Harbour to find the castle. Turn towards the mountains to see the smaller fishing villages, wooded slopes and sailboats.
 
 The islands repeat so a young pilot can keep exploring without coming to an edge. Pause stops the train, traffic and other moving scenery along with the plane.
 
@@ -52,8 +56,9 @@ Concorde is the first aircraft. Its proportions draw on [British Airways’ spec
 
 - The Blender source and generator are in aircraft. Running `blender -b --factory-startup --python-exit-code 1 -P aircraft/concorde.py` regenerates both the editable model and browser export. Save any manual model edits separately first.
 - Run `blender -b --factory-startup --python-exit-code 1 -P aircraft/fleet.py` to regenerate the Mustang, B-52 and Blackbird Blender and GLB files. Add `-- mustang`, `-- b52` or `-- blackbird` to regenerate a single aircraft. Use the same command with aircraft/portraits.py to render menu pictures from the saved Blender files.
+- Run `blender -b --factory-startup --python-exit-code 1 -P aircraft/traffic.py` to regenerate the two background aircraft. Their flight paths, rotating blades, landing gear, contrails and birds are in docs/sky.js.
 - The chooser reads docs/fleet.js. The first aircraft also supplies the parked planes at the airport. Keep each picture named after its aircraft ID with a .webp extension. Add new assets to docs/worker.js and change its cache version for each release.
 - The airport, terrain, water and sky are generated in docs/world.js. Towns, beaches and moving scenery are in docs/islands.js. The three-airport loop is defined in docs/routes.js. The new mountain meshes are in docs/relief.js and the two resort regions are in docs/resorts.js. The four cloud textures are baked from procedural volumes with `node aircraft/clouds.cjs` and sharp 0.35.6.
 - The Frecciarossa and Arlanda Express are adapted from the Blender models in [Little Rails](https://github.com/phelineg/little-rails). Run `node aircraft/rail-export.cjs path/to/little-rails/work/models.js` to rebuild docs/rail.bin. The exporter only reads the selected vehicles and leaves the original game untouched. Use `node tests/rail.mjs` to check the train movements over a full circuit.
 - To rebuild the bundled renderer, install three@0.180.0 and esbuild@0.25.12 and run `npx esbuild aircraft/engine.js --bundle --format=esm --minify --outfile=docs/engine.js`. Three.js and Nunito licences are in docs.
-- For tests install playwright-core 1.66.0 and Chrome. With the local server running, run `node tests/concorde.cjs`. With Playwright WebKit installed, add `--webkit`. Run `node tests/fleet.cjs` to fly each aircraft through landing while offline. Run `node tests/destinations.cjs` to check touch selection and fly the full circuit offline. Screenshots go to .qa.
+- For tests install playwright-core 1.66.0 and Chrome. With the local server running, run `node tests/concorde.cjs`. With Playwright WebKit installed, add `--webkit`. Run `node tests/fleet.cjs` to fly each aircraft through landing while offline. Run `node tests/destinations.cjs` to check touch selection and fly the full circuit offline. Run `node tests/sky.cjs` to sample routes against the terrain and check offline traffic, takeoff and pause. Screenshots go to .qa.

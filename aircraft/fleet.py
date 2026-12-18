@@ -381,5 +381,6 @@ def blackbird():
     gear('NoseGear',0,6.43,2.17,.348,2)
     save('blackbird')
 
-for name,build in [('mustang',mustang),('b52',bomber),('blackbird',blackbird)]:
-    if '--' not in sys.argv or name in sys.argv[sys.argv.index('--')+1:]:build()
+if __name__=='__main__':
+    for name,build in [('mustang',mustang),('b52',bomber),('blackbird',blackbird)]:
+        if '--' not in sys.argv or name in sys.argv[sys.argv.index('--')+1:]:build()

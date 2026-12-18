@@ -389,7 +389,7 @@ function run(){
     const region=nearest(f.z),north=wrapZ(region.z-f.z);
     const vista=region===home?0:clamp((north+1600)/1300)*clamp((3300-north)/1100)*
       clamp((cos(f.heading)-.5)*2)*clamp((570-f.y)/270);
-    const rise=viewMode===1?.085:viewMode===2?.22:start?.157:.264-.198*vista;
+    const rise=viewMode===1?.085:viewMode===2?.22:start?.157:.213-.147*vista;
     const dist=viewMode===1?88:viewMode===2?75:start?78:79;
     f.angle=smooth(f.angle,angle,dt*1.65);
     f.elevation=smooth(f.elevation,rise,dt*1.64);
@@ -405,7 +405,7 @@ function run(){
     camera.rotateZ(f.bank*.1);
     sun.position.copy(body.position).add(new T.Vector3(79,106,-49));
     sun.target.position.copy(body.position);
-    world(camera,dt);
+    world(camera,dt,body.position);
     renderer.render(scene,camera);display(camera)
   }
 

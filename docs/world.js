@@ -1,6 +1,7 @@
 import * as T from './engine.js';
 import {airports,home,alps,wrapZ,wrapX} from './routes.js';
 import {relief} from './relief.js';
+import {makeSkyTraffic,parallel} from './sky.js';
 import {makeIslands} from './islands.js';
 
 const {sin,cos,abs,PI,max,min,hypot,floor}=Math;
@@ -127,6 +128,21 @@ function airfield(){
     }
   }
   for(let i=0;i<49;i++)mark(0,60-i*46,1.02,25);
+  // A parallel runway gives the local jets their own touch-and-go lane.
+  part(parallel,-.09,-879,42,.18,1974,0x535b64);
+  for(const s of [-1,1]){
+    mark(parallel+s*19,-879,.48,1968);
+    for(let i=0;i<5;i++){
+      mark(parallel+s*(2.5+i*3.1),70,1.8,27);
+      mark(parallel+s*(2.5+i*3.1),-1820,1.8,27)
+    }
+    for(let i=0;i<50;i++)part(parallel+s*20,.32,95-i*39,.47,.48,.47,0xfff9cd,0,pole,true)
+  }
+  for(let i=0;i<43;i++)mark(parallel,37-i*43,.94,21);
+  for(const z of [56,-397,-957,-1794]){
+    part(43,-.095,z,40,.15,26,0x63696b);
+    part(43,.036,z,40,.02,.36,gold)
+  }
   field.add(apron());
   for(const z of [56,-397,-957,-1794]){
     part(-92,-.095,z,172,.15,36,0x63696b);
@@ -187,7 +203,7 @@ function airfield(){
       part(-153,.32,z-12+j*4,2.9,.46,3.25,iron)
     }
   }
-  for(const [x,z] of [[-60,-93],[58,-540],[-51,-1650]]){
+  for(const [x,z] of [[-60,-93],[48,-540],[-51,-1650]]){
     part(x,5,z,.21,10,.21,ivory,0,pole);
     for(let i=0;i<5;i++){
       part(x-.93*i,10-.18*i,z,1,1.68-i*.23,1.68-i*.23,i%2?ivory:red,0,pole,false,-1.38)
@@ -359,7 +375,7 @@ export async function makeWorld(scene,aircraft,apronMaterials){
     const terrain=[base,base.clone()];
     tiles.push({zone,terrain,airport});scene.add(...terrain,airport)
   }
-  const islands=await makeIslands(scene,heightAt);
+  const [islands,traffic]=await Promise.all([makeIslands(scene,heightAt),makeSkyTraffic(scene,heightAt)]);
   // Batch the same Blender airframe at the gates and only draw it close to the terminal.
   const parked=new T.Group();
   scene.add(parked);
@@ -389,8 +405,9 @@ export async function makeWorld(scene,aircraft,apronMaterials){
     cloud.scale.set(w,w*(.29+rand()*.21),1);scene.add(cloud);
     clouds.push({x,y,z,cloud})
   }
-  return (camera,dt)=>{
+  return (camera,dt,pilot)=>{
     const p=camera.position;
+    traffic(camera,dt,pilot);
     air(camera,dt);islands(camera,dt);
     parked.position.set(p.x-wrapX(p.x),0,p.z-wrapZ(p.z));
     parked.visible=parked.position.distanceTo(p)<1300;

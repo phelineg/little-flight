@@ -1,7 +1,7 @@
 const prefix='little-flight-'+self.registration.scope+'-';
-const current=prefix+'4';
+const current=prefix+'5';
 const files=['./','index.html','manifest.webmanifest','style.css','game.js','engine.js',
-  'fleet.js','routes.js','relief.js','resorts.js','world.js','islands.js','rail.js','rail.bin','nunito.woff2','concorde.glb','icon180.png','icon192.png','icon512.png',
+  'fleet.js','sky.js','airliner.glb','rescue.glb','routes.js','relief.js','resorts.js','world.js','islands.js','rail.js','rail.bin','nunito.woff2','concorde.glb','icon180.png','icon192.png','icon512.png',
   'mustang.glb','b52.glb','blackbird.glb','concorde.webp','mustang.webp','b52.webp','blackbird.webp',
   'cloud0.webp','cloud1.webp','cloud2.webp','cloud3.webp'];
 self.addEventListener('install',event=>event.waitUntil(
