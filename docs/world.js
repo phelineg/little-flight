@@ -1,4 +1,6 @@
 import * as T from './engine.js';
+import {airports,home,alps,wrapZ,wrapX} from './routes.js';
+import {relief} from './relief.js';
 import {makeIslands} from './islands.js';
 
 const {sin,cos,abs,PI,max,min,hypot,floor}=Math;
@@ -207,8 +209,10 @@ export function heightAt(x,z){
 
   let y=0;
   for(const p of peaks){
-    const dx=x-p.x-10000*Math.round((x-p.x)/10000);
-    const dz=z-p.z-10000*Math.round((z-p.z)/10000);
+    const dz=wrapZ(z-p.z);
+    if(abs(dz)>p.d)continue;
+    const dx=wrapX(x-p.x);
+    if(p.cone&&hypot(dx,dz)<240)y=max(y,640);
     const u=floor((dx+p.w)*p.n/(2*p.w)),v=floor((dz+p.d)*p.n/(2*p.d));
     if(u<0||u>=p.n||v<0||v>=p.n)continue;
     const i=u+v*(p.n+1);
@@ -216,7 +220,7 @@ export function heightAt(x,z){
   }
   return y
 }
-function scenery(){
+function scenery(zone){
   const group=new T.Group();
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   const fir=new T.ConeGeometry(.5,1,5,1,true),green=new T.MeshLambertMaterial();
@@ -266,11 +270,15 @@ function scenery(){
       colors.push(c.r,c.g,c.b)
     }
     woodland(x,z,w,d,n,p,k);
-    peaks.push({x,z,w,d,n,coords:p});
+    peaks.push({x,z:z+zone.z,w,d,n,coords:p});
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const m=new T.Mesh(g,mat);m.position.set(x,0,z);group.add(m)
   }
 
+  if(zone!==home){
+    relief(zone,group,peaks,noise,woodland);
+    return group
+  }
   for(const args of [[-3700,-2250,2240,2680,1230],[-2320,-4100,1350,1700,970],
     [-4770,1260,1320,1650,1530],[3390,-1440,1600,2280,1100],[2970,3340,1870,1630,1450],
     [-2530,3030,1600,1100,880],[4050,-4300,1710,1630,780]]){
@@ -340,12 +348,18 @@ function atmosphere(scene){
 export async function makeWorld(scene,aircraft,apronMaterials){
   scene.fog=new T.FogExp2(0xbde2fa,.000265);
   const air=atmosphere(scene);
-  const islands=await makeIslands(scene);
-  const land=scenery(),field=airfield(),tiles=[];
-  for(let x of [0,10000])for(let z of [0,10000]){
-    const terrain=land.clone(),airport=field.clone();
-    tiles.push({x,z,terrain,airport});scene.add(terrain,airport)
+  const land=scenery(home),field=airfield(),tiles=[];
+  for(const zone of airports){
+    const base=zone===home?land:scenery(zone);
+    const airport=field.clone();
+    if(zone===alps){
+      const lawn=airport.children.at(-1);
+      lawn.material=new T.MeshLambertMaterial({color:0xe2eef5})
+    }
+    const terrain=[base,base.clone()];
+    tiles.push({zone,terrain,airport});scene.add(...terrain,airport)
   }
+  const islands=await makeIslands(scene,heightAt);
   // Batch the same Blender airframe at the gates and only draw it close to the terminal.
   const parked=new T.Group();
   scene.add(parked);
@@ -369,7 +383,7 @@ export async function makeWorld(scene,aircraft,apronMaterials){
   const clouds=[];
   for(let i=0;i<100;i++){
     const a=rand()*2*PI,r=i<25?2200+rand()*2700:10000*rand()+1600;
-    const x=sin(a)*r,z=cos(a)*r,y=520+rand()*1080;
+    const x=sin(a)*r,z=cos(a)*r*(i<25?1:1.45),y=520+rand()*1080;
     const cloud=new T.Sprite(new T.SpriteMaterial({map:textures[i%4],depthWrite:false,fog:false}));
     const w=540+rand()*1610;
     cloud.scale.set(w,w*(.29+rand()*.21),1);scene.add(cloud);
@@ -378,20 +392,25 @@ export async function makeWorld(scene,aircraft,apronMaterials){
   return (camera,dt)=>{
     const p=camera.position;
     air(camera,dt);islands(camera,dt);
-    parked.position.set(Math.round(p.x/10000)*10000,0,Math.round(p.z/10000)*10000);
+    parked.position.set(p.x-wrapX(p.x),0,p.z-wrapZ(p.z));
     parked.visible=parked.position.distanceTo(p)<1300;
-    for(let {x,z,terrain,airport} of tiles){
-      const dx=wrap(x-p.x),dz=wrap(z-p.z);
-      terrain.position.set(p.x+dx,0,p.z+dz);
-      terrain.visible=hypot(dx,dz)<13600;
-      for(const child of terrain.children){
-        const dist=hypot(dx+child.position.x,dz+child.position.z);
-        child.visible=dist<(child.userData.range||8500)
+    for(const {zone,terrain,airport} of tiles){
+      const dz=wrapZ(zone.z-p.z);
+      for(let i=0;i<2;i++){
+        const dx=wrap(i*10000-p.x),tile=terrain[i];
+        tile.position.set(p.x+dx,0,p.z+dz);
+        tile.visible=hypot(dx,dz)<14200;
+        if(!tile.visible)continue;
+        for(const child of tile.children){
+          const dist=hypot(dx+child.position.x,dz+child.position.z);
+          child.visible=dist<(child.userData.range||8500)
+        }
       }
-      airport.position.copy(terrain.position);airport.visible=hypot(dx,dz-1030)<4320
+      airport.position.set(p.x-wrapX(p.x),0,p.z+dz);
+      airport.visible=hypot(wrapX(p.x),dz-1030)<4320
     }
     for(let item of clouds){
-      const {x,y,z,cloud}=item,dx=wrap(x-p.x),dz=wrap(z-p.z),r=hypot(dx,dz);
+      const {x,y,z,cloud}=item,dx=wrap(x-p.x),dz=wrapZ(z-p.z),r=hypot(dx,dz);
       item.x+=dt*4;
       cloud.visible=r<8600;
       if(cloud.visible){

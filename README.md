@@ -4,6 +4,16 @@
 
 ![Concorde over the town and railway, looking towards the strait](preview.jpg)
 
+## Pick an airport
+
+Tap an airport picture, then tap a plane to start there. Pick a plane straight away to start at Sky Harbour.
+
+- **Sky Harbour** has the original seaside city, railway, red suspension bridge and castle.
+- **Volcano Bay** has a smoking crater, glowing lava, palms, resorts, overwater bungalows and sailboats.
+- **Snow Peaks** has a snowy runway, chalets, pine forests and two working cable car lines.
+
+Fly straight ahead to travel from Sky Harbour to Volcano Bay, then Snow Peaks and back to Sky Harbour. The three runways are 10 km apart. Watch for the airport picture floating ahead. When the same picture appears beside **Land**, tap it for a guided landing there. **Start again** puts your plane on that runway. The plane climbs over mountains automatically and eases back down to cruising height.
+
 ## Choose your plane
 
 Tap a picture to put that plane on the runway. The P-51 Mustang turns quickly and has a spinning propeller. The eight-engine B-52 Stratofortress makes wide turns. The SR-71 Blackbird is the fastest plane in the game. Concorde is the original supersonic airliner.
@@ -16,7 +26,7 @@ Use **Pause → Choose plane** to start a new flight with another aircraft, or t
 
 Slide the yellow lever up and leave it there. The plane takes off and raises its wheels automatically. When the **Land** button appears, move the round stick to turn, climb or descend. Let go to level off. Even the lowest speed keeps the plane flying.
 
-Tap the wheel button between the instruments to lower or raise the landing gear. Three green lights mean gear down. Tap **Land** for a guided return. The view fades into a short final approach. The plane lowers its wheels, touches down and stops. Tap **Start again** for another flight.
+Tap the wheel button between the instruments to lower or raise the landing gear. Three green lights mean gear down. Tap **Land** to approach the nearest airport. The view fades into a short final approach. The plane lowers its wheels, touches down and stops. Tap **Start again** for another flight.
 
 The camera button changes the view. The other two buttons turn sound on or off and pause the game. With a keyboard, use W and S for speed, arrows to steer, C for camera, G for gear, L for landing and Escape to pause.
 
@@ -43,7 +53,7 @@ Concorde is the first aircraft. Its proportions draw on [British Airways’ spec
 - The Blender source and generator are in aircraft. Running `blender -b --factory-startup --python-exit-code 1 -P aircraft/concorde.py` regenerates both the editable model and browser export. Save any manual model edits separately first.
 - Run `blender -b --factory-startup --python-exit-code 1 -P aircraft/fleet.py` to regenerate the Mustang, B-52 and Blackbird Blender and GLB files. Add `-- mustang`, `-- b52` or `-- blackbird` to regenerate a single aircraft. Use the same command with aircraft/portraits.py to render menu pictures from the saved Blender files.
 - The chooser reads docs/fleet.js. The first aircraft also supplies the parked planes at the airport. Keep each picture named after its aircraft ID with a .webp extension. Add new assets to docs/worker.js and change its cache version for each release.
-- The airport, terrain, water and sky are generated in docs/world.js. Towns, beaches and moving scenery are in docs/islands.js. The four cloud textures are baked from procedural volumes with `node aircraft/clouds.cjs` and sharp 0.35.6.
+- The airport, terrain, water and sky are generated in docs/world.js. Towns, beaches and moving scenery are in docs/islands.js. The three-airport loop is defined in docs/routes.js. The new mountain meshes are in docs/relief.js and the two resort regions are in docs/resorts.js. The four cloud textures are baked from procedural volumes with `node aircraft/clouds.cjs` and sharp 0.35.6.
 - The Frecciarossa and Arlanda Express are adapted from the Blender models in [Little Rails](https://github.com/phelineg/little-rails). Run `node aircraft/rail-export.cjs path/to/little-rails/work/models.js` to rebuild docs/rail.bin. The exporter only reads the selected vehicles and leaves the original game untouched. Use `node tests/rail.mjs` to check the train movements over a full circuit.
 - To rebuild the bundled renderer, install three@0.180.0 and esbuild@0.25.12 and run `npx esbuild aircraft/engine.js --bundle --format=esm --minify --outfile=docs/engine.js`. Three.js and Nunito licences are in docs.
-- For tests install playwright-core 1.66.0 and Chrome. With the local server running, run `node tests/concorde.cjs`. With Playwright WebKit installed, add `--webkit`. Run `node tests/fleet.cjs` to fly each aircraft through landing while offline. Screenshots go to .qa.
+- For tests install playwright-core 1.66.0 and Chrome. With the local server running, run `node tests/concorde.cjs`. With Playwright WebKit installed, add `--webkit`. Run `node tests/fleet.cjs` to fly each aircraft through landing while offline. Run `node tests/destinations.cjs` to check touch selection and fly the full circuit offline. Screenshots go to .qa.

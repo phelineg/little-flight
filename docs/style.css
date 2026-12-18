@@ -152,3 +152,37 @@ small{font-size:clamp(13px,1.74vmin,18px);color:#dbeaf3}
  .play{width:8.9vh;right:4%}
  .pick{border-radius:4vh;border-width:2px}
 }
+
+/* Airport pictures double as the markers seen in flight. */
+#hangarContent{gap:clamp(11px,2.1vh,26px);height:min(94%,106vw,1040px)}
+#hangar header{margin:0}
+#ports{display:flex;justify-content:center;gap:1.55vmin}
+#ports button{position:relative;width:28%;height:clamp(54px,9.3vmin,92px);justify-content:flex-start;gap:.56em;
+ padding:.23em;background:#164679eb;border:2px solid #fff9;border-radius:1em;font-size:clamp(15px,2.5vmin,28px);
+ font-weight:1000;white-space:nowrap;box-shadow:0 4px 0 #1045748f}
+#ports button[aria-pressed=true]{background:linear-gradient(#fff4a8,#ffc532);border-color:#fff8bc;color:#0b335b;box-shadow:0 4px 0 #d48d13}
+#ports svg,#place svg,#pin svg{height:100%;width:auto;stroke:none}
+#ports button[aria-pressed=true]:after{content:"✓";position:absolute;right:-.43em;top:-.38em;font:bold 1em/1.26 Arial;
+ border-radius:50%;width:1.32em;color:white;background:#109466;border:2px solid white;box-shadow:0 2px 3px #16467766}
+#land{padding-right:.4em;gap:.4em}
+#place{height:76%;display:flex}
+#pin{position:absolute;background:white;padding:3px;height:clamp(40px,6.9vmin,69px);border-radius:1em;
+ transform:translateX(-50%);filter:drop-shadow(0 3px 4px #163c5980);display:flex}
+#pin:after{content:"";position:absolute;left:50%;transform:translateX(-50%);top:98%;border:10px solid transparent;border-top:11px solid white}
+#arrived{color:#ffdc62;margin-top:-16px;font-size:21px}
+@media(max-aspect-ratio:1/1){
+ #ports button{width:32%;font-size:2.55vw;height:8.6vw}
+}
+@media(max-width:600px) and (orientation:portrait){
+ #hangarContent{height:94%;gap:1.55vh}
+ #ports button{height:clamp(62px,10vh,90px);flex-direction:column;gap:1px;font-size:3.45vw;padding:.23em}
+ #ports svg{height:67%}
+ #ports button[aria-pressed=true]:after{font-size:1.2em}
+ #land{font-size:15px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #hangarContent{gap:2vh}
+ #ports button{width:30%;font-size:3.65vh;height:11vh}
+ .pick img,.pick[data-id=concorde] img{height:74%}
+ #pin{height:34px}
+}

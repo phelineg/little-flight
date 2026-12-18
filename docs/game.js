@@ -1,8 +1,9 @@
 import * as T from './engine.js';
 import {makeWorld,heightAt,wrap} from './world.js';
 
+import {home,airports,nearest,wrapZ,wrapX} from './routes.js';
 import {fleet} from './fleet.js';
-let aircraft;
+let aircraft,departure=home;
 
 const $=id=>document.getElementById(id);
 const {sin,cos,min,max,PI,hypot}=Math;
@@ -12,7 +13,7 @@ const rad=PI/180;
 const keys=new Set();
 let f,paused=true,transition=false,viewMode=0;
 function reset(){
-  f={x:0,z:0,y:0,speed:0,heading:0,bank:0,pitch:0,lever:0,stickX:0,stickY:0,
+  f={x:0,z:departure.z,y:0,cruise:137,speed:0,heading:0,bank:0,pitch:0,lever:0,stickX:0,stickY:0,
     phase:'ready',gear:1,gearDown:true,angle:.82,elevation:.157,dist:78,focus:.064,time:0};
   viewMode=0;
   setStick(0,0);setLever(0);setGear(true);
@@ -37,7 +38,7 @@ function updateFlight(dt){
   if(f.phase==='landing'){
     f.speed=max(0,f.speed-dt*(f.y>0?1.8:14));
     f.z-=dt*f.speed;
-    f.y=max(0,(f.z+185)*.108);
+    f.y=max(0,(f.z-departure.z+185)*.108);
     f.pitch=smooth(f.pitch,f.y>0?.045:0,dt*3);
     setLever(f.speed/aircraft.cruiseMax);
     if(!f.speed){f.phase='parked';pause(true)}
@@ -54,7 +55,7 @@ function updateFlight(dt){
     f.bank=smooth(f.bank,-turn*.61,dt*3);
     f.heading-=sin(f.bank)*dt*.59*(aircraft.turnRate||1);
     f.x=wrap(f.x+sin(f.heading)*dt*f.speed);
-    f.z=wrap(f.z-cos(f.heading)*dt*f.speed);
+    f.z=wrapZ(f.z-cos(f.heading)*dt*f.speed);
     let pitch=clamp((f.speed-aircraft.rotationSpeed+17)/17)*.165;
     if(f.phase==='climb'){
       f.y+=max(20,f.speed*.24)*dt;pitch=.21
@@ -62,13 +63,16 @@ function updateFlight(dt){
     if(flying){
       const vx=sin(f.heading),vz=-cos(f.heading);
       let floor=70;
-      for(let i=0;i<7;i++){
-        const d=i*93;
-        floor=max(floor,heightAt(f.x+vx*d,f.z+vz*d)+137-d*.19)
+      for(let i=0;i<11;i++){
+        const d=i*105;
+        floor=max(floor,heightAt(f.x+vx*d,f.z+vz*d)+137-d*.27)
       }
       const dy=-f.stickY*min(92,f.speed*.52);
       const old=f.y;
-      f.y=clamp(f.y+dt*dy,max(floor-82,smooth(f.y,floor,dt*2)),2800);
+      // After an assisted climb, gently return to the child's chosen altitude.
+      if(dy)f.cruise=clamp(f.y+dt*dy,137,2800);
+      const descent=min(80,f.speed*.31)*dt;
+      f.y=clamp(dy?f.cruise:max(f.cruise,f.y-descent),max(floor-82,smooth(f.y,floor,dt*2)),2800);
       pitch=clamp((f.y-old)/(dt*f.speed),-.29,.32)+.025;
     }
     f.pitch=smooth(f.pitch,pitch,dt*3.2);
@@ -102,6 +106,8 @@ function soundUpdate(){
 function pause(stop){
   paused=stop;
   $('menu').hidden=!stop;
+  $('arrived').hidden=f.phase!=='parked';
+  $('arrived').textContent=departure.name;
   $('hud').inert=stop;
   $('title').textContent=f.phase==='parked'?'Nice landing!':'Paused';
   $('resume').hidden=f.phase==='parked';
@@ -109,11 +115,12 @@ function pause(stop){
 }
 function approach(){
   if(f.phase!=='free'||transition||paused)return;
+  chooseAirport(nearest(f.z));
   transition=true;
   $('transition').style.opacity=1;
   setTimeout(()=>{
     const speed=Math.min(108,aircraft.cruiseMin+23),distance=speed*8.3;
-    reset();Object.assign(f,{phase:'landing',z:distance-185,y:distance*.108,speed,angle:0,pitch:.045,elevation:.264,focus:.031});
+    reset();Object.assign(f,{phase:'landing',z:departure.z+distance-185,y:distance*.108,speed,angle:0,pitch:.045,elevation:.264,focus:.031});
     $('transition').style.opacity=0;
     transition=false
   },480)
@@ -181,7 +188,36 @@ function controls(){
     $('ribbon').append(span)
   }
 }
-function display(){
+// Only show a distant airport pin when the camera faces its runway.
+const marker=new T.Vector3();
+function navigation(camera){
+  const port=nearest(f.z),icon=$('place');
+  if(icon.dataset.port!==port.id){
+    icon.dataset.port=port.id;icon.innerHTML=badge(port);
+    $('land').setAttribute('aria-label','Land at '+port.name)
+  }
+  const pin=$('pin');
+  if(f.phase==='free'){
+    const dx=wrapX(-f.x);
+    for(const entry of airports){
+      const dz=wrapZ(entry.z-f.z),distance=hypot(dx,dz);
+      if(distance<1300||distance>8000)continue;
+      marker.set(f.x+dx,235,f.z+dz).project(camera);
+      if(marker.z>1||marker.z<0||Math.abs(marker.x)>.88||marker.y<-.65)continue;
+      pin.hidden=false;
+      if(pin.dataset.port!==entry.id){
+        pin.dataset.port=entry.id;pin.innerHTML=badge(entry);
+        pin.setAttribute('aria-label',entry.name)
+      }
+      pin.style.left=(50+50*marker.x)+'%';
+      pin.style.top=clamp(50-50*marker.y,innerWidth<541?27:13,innerWidth<541?29:22)+'%';
+      return
+    }
+  }
+  pin.hidden=true
+}
+function display(camera){
+  navigation(camera);
   $('hint').hidden=f.phase!=='ready';
   $('arrows').toggleAttribute('hidden',f.phase!=='ready');
   $('land').hidden=f.phase!=='free';
@@ -199,7 +235,24 @@ function openHangar(){
   $('hangar').hidden=false
 }
 
+function chooseAirport(port){
+  departure=port;
+  for(const entry of airports){
+    $(entry.id).setAttribute('aria-pressed',entry===port)
+  }
+}
+function badge(port){
+  return '<svg viewBox="0 0 84 60" aria-hidden="true"><use href="#pic-'+port.id+'"/></svg>'
+}
 function choices(select){
+  for(const entry of airports){
+    const button=document.createElement('button');
+    button.id=entry.id;
+    button.innerHTML=badge(entry)+'<span>'+entry.name+'</span>';
+    button.onclick=()=>chooseAirport(entry);
+    $('ports').append(button)
+  }
+  chooseAirport(home);
   for(const entry of fleet){
     const button=document.createElement('button');
     button.className='pick';button.dataset.id=entry.id;
@@ -333,7 +386,10 @@ function run(){
     }
     const start=f.phase==='ready';
     const angle=viewMode===1?1.54:viewMode===2?-.67:start?.82:0;
-    const rise=viewMode===1?.085:viewMode===2?.22:start?.157:.264;
+    const region=nearest(f.z),north=wrapZ(region.z-f.z);
+    const vista=region===home?0:clamp((north+1600)/1300)*clamp((3300-north)/1100)*
+      clamp((cos(f.heading)-.5)*2)*clamp((570-f.y)/270);
+    const rise=viewMode===1?.085:viewMode===2?.22:start?.157:.264-.198*vista;
     const dist=viewMode===1?88:viewMode===2?75:start?78:79;
     f.angle=smooth(f.angle,angle,dt*1.65);
     f.elevation=smooth(f.elevation,rise,dt*1.64);
@@ -350,7 +406,7 @@ function run(){
     sun.position.copy(body.position).add(new T.Vector3(79,106,-49));
     sun.target.position.copy(body.position);
     world(camera,dt);
-    renderer.render(scene,camera);display()
+    renderer.render(scene,camera);display(camera)
   }
 
   let last=performance.now(),sample=last,frames=0;

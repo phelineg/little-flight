@@ -2,7 +2,8 @@ import * as T from './engine.js';
 import {makeRail} from './rail.js';
 
 const {PI,sin,cos,abs,min,max,hypot,floor,atan2}=Math,TAU=PI*2;
-const wrap=d=>d-10000*Math.round(d/10000);
+import {wrapX as wrap,wrapZ} from './routes.js';
+import {resorts} from './resorts.js';
 const cube=new T.BoxGeometry(),post=new T.CylinderGeometry(.5,.5,1,8);
 const conifer=new T.ConeGeometry(.5,1,5),crown=new T.SphereGeometry(.5,5,3);
 const hip=new T.CylinderGeometry(.057,.707,1,4).rotateY(PI/4);
@@ -129,7 +130,7 @@ function groundTextures(){
 
 // A continuous set of rings shares the same irregular contour from grass to surf.
 // The sea lies at -12 m. Transparent bands fade the shoals into the open water.
-function shoreline(group,rx,rz,k,turf){
+function shoreline(group,rx,rz,k,turf,snow=false){
   const n=224;
   function point(a,f){
     const u=cos(a),v=sin(a),r=(1+.032*sin(5*a+k)+.024*sin(9*a)+.011*cos(19*a+k)+.005*sin(35*a))*f/
@@ -141,7 +142,7 @@ function shoreline(group,rx,rz,k,turf){
     rows.forEach(([f,y,c,opacity=1],j)=>{
       for(let i=0;i<=n;i++){
         const a=i*TAU/n,[x,z]=point(a,f);
-        p.push(x,y,z);col.set(c).multiplyScalar(j===0?1:.94+.06*sin(a*37));
+        p.push(x,y,z);col.set(snow&&!water?(y>=-1?0xf6fcff:y>-8?0xb7d7e9:0x7094a8):c).multiplyScalar(j===0?1:.94+.06*sin(a*37));
         colors.push(col.r,col.g,col.b,opacity);uv.push(x/310,z/310);
         if(i<n&&j>0){
           const q=j*(n+1)+i,b=q-n-1;
@@ -157,7 +158,7 @@ function shoreline(group,rx,rz,k,turf){
     const m=new T.Mesh(g,mat);if(water)m.renderOrder=1;group.add(m);return m
   }
   ribbon([[0,-.55,0xffffff],[.72,-.55,0xffffff],[.863,-.55,0xe6e79f],[.88,-1,0xdcdc99]],
-    new T.MeshLambertMaterial({map:turf,vertexColors:true}));
+    new T.MeshLambertMaterial({map:snow?null:turf,vertexColors:true}));
   ribbon([[.88,-1,0xb1b561],[.895,-1.7,0xf0da96],[.951,-6.7,0xffe6aa],[.977,-9.6,0xecc890],
       [1,-11.94,0xf6e1ab],[1.004,-12.7,0xe1c38f]],new T.MeshLambertMaterial({vertexColors:true}));
   const surf=ribbon([[.999,-11.82,0xedffff,.92],[1.004,-11.78,0xffffff,.94],[1.008,-11.78,0xa7fbf0,.7],
@@ -346,7 +347,7 @@ function traffic(group){
       if(n){m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true}
     }
   }
-  return {boat,cars,turbine,wheel,finish}
+  return {model,boat,cars,turbine,wheel,finish}
 }
 
 function boardwalk(b,x,z){
@@ -493,7 +494,7 @@ function farmland(b,x,z){
 
 
 // The same clock drives all routes so moving objects keep their positions after a wrap.
-export async function makeIslands(scene){
+export async function makeIslands(scene,heightAt){
   const tex=groundTextures(),areas=[],updates=[];
   function district(x,z){
     const group=new T.Group();
@@ -633,6 +634,7 @@ export async function makeIslands(scene){
   shoreLife(keep.far,keep.near,cove,-PI/2,1.13,52);
   keep.moving.boat(0,-1230,933,175,2.1,.039,true);
   keep.moving.boat(0,1090,723,141,.6,.026,false);
+  const animate=resorts({heightAt,district,shoreline,turf:tex.turf,road,shoreLife,hip,post,conifer,disc,flat,paint,cube});
   for(const area of areas){
     const {group,x,z,near,far,moving,rail}=area;
     far.finish();near.finish();
@@ -641,7 +643,9 @@ export async function makeIslands(scene){
     group.traverse(o=>{if(o.userData.range)bounded.push(o);if(o.userData.surf)surf.push(o)});
     updates.push((time,cam)=>{
       const camera=cam.position,offset=rail?-1060:group===crossing.group?-3265:0;
-      const u=wrap(camera.x-x),v=wrap(camera.z-z-offset)+offset;
+      const u=wrap(camera.x-x),v=wrapZ(camera.z-z-offset)+offset;
+      group.visible=Math.abs(v-offset)<8400;
+      if(!group.visible)return;
       group.position.set(camera.x-u,0,camera.z-v);
       for(const o of bounded){
         selectCells(o,u,v-(o.parent===group?0:o.parent.position.z),cam)
@@ -656,7 +660,7 @@ export async function makeIslands(scene){
     time+=dt;
     cam.updateMatrixWorld();
     for(const fn of updates)fn(time,cam);
-    skycraft(time,cam.position)
+    skycraft(time,cam.position);animate(time,cam.position)
   }
 }
 
@@ -683,7 +687,7 @@ function balloons(scene){
   }
   return (time,p)=>{
     for(const {balloon,x,y,z} of craft){
-      const dx=wrap(x+148*sin(time*.037+x)-p.x),dz=wrap(z+96*cos(time*.035+z)-p.z);
+      const dx=wrap(x+148*sin(time*.037+x)-p.x),dz=wrapZ(z+96*cos(time*.035+z)-p.z);
       balloon.visible=hypot(dx,dz)<5400;
       balloon.position.set(p.x+dx,y+14*sin(.18*time+z),p.z+dz);
       balloon.rotation.z=.063*sin(.4*time+x)

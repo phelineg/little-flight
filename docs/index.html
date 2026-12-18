@@ -13,6 +13,46 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="clear" x2="0" y2="100%"><stop stop-color="#21acf5"/><stop offset="1" stop-color="#cbfffe"/></linearGradient>
+      <linearGradient id="dawn" x2="0" y2="100%"><stop stop-color="#ff9954"/><stop offset="1" stop-color="#ffef82"/></linearGradient>
+      <clipPath id="tile"><rect x="1" y="1" width="82" height="58" rx="14"/></clipPath>
+    </defs>
+    <g id="pic-harbour" clip-path="url(#tile)">
+      <path fill="url(#clear)" d="M0 0h84v60H0z"/>
+      <circle cx="61" cy="18" r="11" fill="#ffda59"/>
+      <path fill="#2684ab" d="M0 47V29h9v-9h8v15h9v8h24V31h7v5h5V26h7v14h5V22h5v6h6v22Z"/>
+      <path fill="#1675ca" d="M0 43h84v17H0z"/>
+      <path fill="none" stroke="#fff" stroke-width="1.7" d="M0 49h17m24 3h16m5-5h19M23 55h11"/>
+      <path stroke="#b42518" fill="none" stroke-width="3" d="M0 37Q16 32 23 14Q41 45 58 14Q69 34 85 35"/>
+      <path fill="none" stroke="#f54624" stroke-width="6" d="M23 10v40m35-40v40M0 39h84"/>
+      <path stroke="#fff0a1" stroke-width="2" d="M0 37h84"/>
+    </g>
+    <g id="pic-volcano" clip-path="url(#tile)">
+      <path fill="url(#dawn)" d="M0 0h84v60H0z"/>
+      <circle cx="68" cy="20" r="13" fill="#fff49d"/>
+      <path fill="#217444" d="M0 43 12 33l19 11 31-4 12-10 11 9v20H0Z"/>
+      <path fill="#493249" d="M4 54Q26 38 32 21h19Q61 42 79 54Z"/>
+      <path fill="#824245" d="M8 52Q26 38 32 21h11L30 49Z"/>
+      <path fill="#ff4422" d="M26 32l6-11h19l9 15-12-7 4 17-11-18-8 12 1-12Z"/>
+      <path fill="#ffe436" d="m31 24 2-4h17l3 5-9-2-2 8-4-7Z"/>
+      <path fill="#fff5dc" d="M39 19Q28 15 37 10C34 1 50-2 54 4Q68 3 65 11Q64 16 53 13Q44 13 44 19Z"/>
+      <path fill="#13c5bf" d="M0 49q23-5 44 1t41-2v12H0Z"/>
+      <path fill="none" stroke="#fff" stroke-width="2" d="M0 52h18m12 3h28m6-4h15"/>
+    </g>
+    <g id="pic-snow" clip-path="url(#tile)">
+      <path fill="url(#clear)" d="M0 0h84v60H0z"/>
+      <circle cx="20" cy="17" r="11" fill="#ffe055"/>
+      <path fill="#45689b" d="M-5 56 24 18l7 10L47 4l16 24 4-6 22 32v7H0Z"/>
+      <path fill="#769ace" d="M4 46 24 18 18 46 47 4 39 47l27-23-8 23Z"/>
+      <path fill="white" d="M14 31 24 18 31 28 47 4 63 28 67 22 78 37 67 32 61 38 52 24 47 28 43 21 29 38 24 27 21 32Z"/>
+      <path fill="#effaff" d="M0 44Q21 39 45 48T84 41V60H0Z"/>
+      <path fill="#167063" d="M2 51 9 30l7 21h-5v6H7v-6Zm10 2 9-27 9 27h-7v6h-4v-6Zm48 1 9-25 9 25h-7v6h-4v-6Z"/>
+      <path fill="#b53c23" d="M32 44h24v13H32Z"/><path fill="#f53121" d="m27 45 16-13 18 13Z"/>
+      <path fill="#ffda65" d="M35 48h5v5h-5Zm13 0h5v5h-5Z"/>
+    </g>
+  </svg>
   <canvas id="view" aria-label="Little Flight simulator"></canvas>
   <div id="hud" hidden>
     <div id="brand"><svg viewBox="0 0 64 46"><path fill="currentColor" d="M1 30 55 5 63 3 57 9 37 24 20 44 14 43 23 25 6 33Z"/><path fill="#ffc438" d="M4 23 14 14 31 12 23 16Z"/></svg>Little Flight</div>
@@ -22,7 +62,8 @@
       <button id="camera" aria-label="Change camera"><svg viewBox="0 0 32 32"><path d="M5 10h5l2-4h8l2 4h5q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V12q0-2 2-2Z"/><circle cx="16" cy="17" r="5"/></svg></button>
       <button id="pause" aria-label="Pause"><svg viewBox="0 0 32 32"><path stroke-width="6" d="M11 8v16M21 8v16"/></svg></button>
     </div>
-    <button id="land" hidden><svg viewBox="0 0 32 32"><path d="M3 27h26M5 7l4 6 6 2-2-10 3 1 5 11 6 2q4 2 1 4L4 16 2 7Z" fill="currentColor"/></svg>Land</button>
+    <button id="land" hidden><svg viewBox="0 0 32 32"><path d="M3 27h26M5 7l4 6 6 2-2-10 3 1 5 11 6 2q4 2 1 4L4 16 2 7Z" fill="currentColor"/></svg>Land<span id="place"></span></button>
+    <div id="pin" hidden role="img"></div>
     <div id="stick" class="glass" role="group" aria-label="Slide to steer">
       <svg viewBox="0 0 200 200"><path id="north" d="m90 28 10-10 10 10" /><use href="#north" transform="rotate(90 100 100)"/><use href="#north" transform="rotate(180 100 100)"/><use href="#north" transform="rotate(270 100 100)"/></svg>
       <div id="knob"></div>
@@ -50,6 +91,7 @@
     <div id="hangarContent">
       <header><div class="wordmark"><svg viewBox="0 0 64 46" aria-hidden="true"><path fill="currentColor" d="M1 30 55 5 63 3 57 9 37 24 20 44 14 43 23 25 6 33Z"/><path fill="#ffcd43" d="M4 23 14 14 31 12 23 16Z"/></svg>Little Flight</div>
       <h1 id="choose">Choose your plane</h1></header>
+      <div id="ports" role="group" aria-label="Starting airport"></div>
       <div id="choices"></div>
       <div id="selectionError" hidden role="alert">Couldn’t load that plane. Try again when online.</div>
     </div>
@@ -58,6 +100,7 @@
   <div id="menu" class="overlay" hidden>
     <div class="glass" id="card">
       <div id="aircraft"></div><h1 id="title">Paused</h1>
+      <div id="arrived" hidden></div>
       <button id="resume"><svg viewBox="0 0 32 32"><path d="M9 6v20l17-10Z" fill="currentColor"/></svg>Fly</button>
       <button id="restart"><svg viewBox="0 0 32 32"><path d="M5 14a11 11 0 1 1 3 10M5 5v9h9"/></svg>Start again</button>
       <button id="change"><svg viewBox="0 0 32 32"><path d="M3 19 14 8l5-4q6-3 9-1 1 4-5 9l-3 2-1 12-4 3-2-10-6 4-2 4-3-3 1-5Z" fill="currentColor"/></svg>Choose plane</button>
