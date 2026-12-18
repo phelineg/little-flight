@@ -23,6 +23,9 @@ const fs=require('node:fs');
   await p.context().setOffline(true);
   await p.reload();
   await ready();
+  for(const name of ['islands.js','rail.js','rail.bin']){
+    assert.ok(await p.evaluate(async url=>(await fetch(url)).ok,name),name+' unavailable offline');
+  }
   await p.setViewportSize({width:768,height:1024});
   await shot('portrait');
   await p.setViewportSize({width:1024,height:768});

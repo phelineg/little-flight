@@ -1,4 +1,5 @@
 import * as T from './engine.js';
+import {makeIslands} from './islands.js';
 
 const {sin,cos,abs,PI,max,min,hypot,floor}=Math;
 const period=20000;
@@ -92,7 +93,7 @@ function airfield(){
   const strip=new T.Mesh(new T.PlaneGeometry(64,2304),new T.MeshLambertMaterial({map:asphalt}));
   strip.rotation.x=-PI/2;strip.position.set(0,0,-1030);strip.receiveShadow=true;field.add(strip);
   const batches=new Map(),unit=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,16),
-    cab=new T.CylinderGeometry(.5,.38,1,12),pine=new T.ConeGeometry(.5,1,7);
+    cab=new T.CylinderGeometry(.5,.38,1,12);
   const matte=new T.MeshLambertMaterial(),bright=new T.MeshBasicMaterial();
   function part(x,y,z,w,h,d,c,ry=0,geo=unit,unlit=false,rz=0){
     const key=geo.id+(unlit?'l':'m');
@@ -190,32 +191,25 @@ function airfield(){
       part(x-.93*i,10-.18*i,z,1,1.68-i*.23,1.68-i*.23,i%2?ivory:red,0,pole,false,-1.38)
     }
   }
-  for(let i=0;i<1600;i++){
-    const x=(rand()>.42?1:-1)*(148+rand()*420),z=320-rand()*2660;
-    if(x<0&&x> -421&&z> -1140)continue;
-    const h=5+rand()*16;
-    const c=[0x315133,0x3c663c,0x4d712d,0x315a48][i%4],a=rand();
-    part(x,h*.36,z,h*.62,h*.61,h*.62,c,a,pine);
-    part(x,h*.64,z,h*.49,h*.7,h*.49,c,a,pine);
-    part(x-.27*h,-.213,z+.19*h,h*.96,.05,h*.5,0x425728,.52,pole)
-  }
   for(const {geo,mat,items} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,items.length);
     items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
     field.add(mesh)
   }
-  const turf=pavement(true);turf.repeat.set(23,40);
-  const lawn=new T.Mesh(new T.PlaneGeometry(1200,2780),new T.MeshLambertMaterial({map:turf}));
-  lawn.rotation.x=-PI/2;lawn.position.set(0,-.25,-1030);lawn.receiveShadow=true;field.add(lawn);
+  const turf=pavement(true);turf.repeat.set(8,40);
+  const lawn=new T.Mesh(new T.PlaneGeometry(490,2660),new T.MeshLambertMaterial({map:turf}));
+  lawn.rotation.x=-PI/2;lawn.position.set(-142,-.25,-1030);lawn.receiveShadow=true;field.add(lawn);
   return field
 }
 
 const peaks=[];
 export function heightAt(x,z){
-  x-=10000*Math.round(x/10000);z-=10000*Math.round(z/10000);
+
   let y=0;
   for(const p of peaks){
-    const u=floor((x-p.x+p.w)*p.n/(2*p.w)),v=floor((z-p.z+p.d)*p.n/(2*p.d));
+    const dx=x-p.x-10000*Math.round((x-p.x)/10000);
+    const dz=z-p.z-10000*Math.round((z-p.z)/10000);
+    const u=floor((dx+p.w)*p.n/(2*p.w)),v=floor((dz+p.d)*p.n/(2*p.d));
     if(u<0||u>=p.n||v<0||v>=p.n)continue;
     const i=u+v*(p.n+1);
     y=max(y,p.coords.getY(i),p.coords.getY(i+1),p.coords.getY(i+p.n+1),p.coords.getY(i+p.n+2));
@@ -224,37 +218,63 @@ export function heightAt(x,z){
 }
 function scenery(){
   const group=new T.Group();
-  const mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:false});
-  function island(x,z,w,d,h,n,flat=false){
+  const mat=new T.MeshLambertMaterial({vertexColors:true});
+  const fir=new T.ConeGeometry(.5,1,5,1,true),green=new T.MeshLambertMaterial();
+  // Place groves on triangles of the actual mountain mesh. Clusters follow the
+  // slope without leaving a row of trunks suspended above a steep face.
+  function woodland(x,z,w,d,n,p,k){
+    const matrices=[],shades=[],tree=new T.Object3D();
+    let state=1+floor(k*1e5);
+    const sample=()=>(state=state*16807%2147483647)/2147483647;
+    for(let i=0;i<850;i++){
+      const u=sample()*n,v=sample()*n;
+      const j=floor(u)+floor(v)*(n+1),y=p.getY(j);
+      if(y<8||y>203||noise(u*.17+k,v*.17)<.44)continue;
+      for(let m=0;m<8;m++){
+        let a=u+sample()*1.7-.85,b=v+sample()*1.7-.85;
+        if(a<0||b<0||a>=n||b>=n)continue;
+        const tx=(a/n*2-1)*w,tz=(b/n*2-1)*d;
+        let q=floor(a)+floor(b)*(n+1),sign=1;
+        a-=floor(a);b-=floor(b);
+        if(a+b>1){a=1-a;b=1-b;sign=-1;q+=n+2}
+        const h=p.getY(q)*(1-a-b)+p.getY(q+sign)*a+p.getY(q+sign*(n+1))*b;
+        if(h<2||h>227)continue;
+        const size=12+sample()*23;
+        tree.position.set(tx,h+size*.33,tz);tree.scale.set(size*.64,size*1.24,size*.64);
+        tree.updateMatrix();matrices.push(tree.matrix.clone());
+        shades.push(new T.Color([0x20533a,0x35623d,0x284735,0x467043][m%4]))
+      }
+    }
+    const trees=new T.InstancedMesh(fir,green,matrices.length);
+    matrices.forEach((v,i)=>{trees.setMatrixAt(i,v);trees.setColorAt(i,shades[i])});
+    trees.position.set(x,0,z);trees.userData.range=1300+max(w,d)*.86;group.add(trees)
+  }
+  function island(x,z,w,d,h,n){
     const g=new T.PlaneGeometry(2*w,2*d,n,n);
     g.rotateX(-PI/2);
     const p=g.attributes.position,colors=[],c=new T.Color(),k=rand()*110;
     for(let i=0;i<p.count;i++){
       const a=p.getX(i)/w,b=p.getZ(i)/d;
-      const r=flat?max(abs(a),abs(b)):hypot(a,b);
+      const r=hypot(a,b);
       const f=noise(k+2*a,2*b),detail=noise(18*a,18*b),fine=noise(72*a,k+72*b);
-      let y;
-      if(flat){
-        y=-.34-max(0,r-.69-.18*f-.07*detail)*420;
-      }else{
-        const ridge=1-abs(noise(a*3,b*3+k)-.5)*2;
-        y=(.64+.51*f-r*1.14)*h*.48*(.26+.54*ridge+.23*noise(k+a*9,b*9)+.19*detail+.107*fine)-60
-      }
+      const ridge=1-abs(noise(a*3,b*3+k)-.5)*2;
+      const y=(.64+.51*f-r*1.14)*h*.48*(.26+.54*ridge+.23*noise(k+a*9,b*9)+.19*detail+.107*fine)-60;
       p.setY(i,y);
       const snow=y*1.71+80*detail+70*fine;
-      c.set(y< -5?0xd9c589:flat?0x699043:snow<295?0x285742:snow<465?0x435f53:snow<650?0x586573:snow<770?0x808594:0xe5f2fc);
-      if(!flat)c.multiplyScalar(.32+.62*detail+.65*fine);
+      c.set(y< -5?0xd9c589:snow<295?0x285742:snow<465?0x435f53:snow<650?0x586573:snow<770?0x808594:0xe5f2fc);
+      c.multiplyScalar(.32+.62*detail+.65*fine);
       colors.push(c.r,c.g,c.b)
     }
-    if(!flat)peaks.push({x,z,w,d,n,coords:p});
+    woodland(x,z,w,d,n,p,k);
+    peaks.push({x,z,w,d,n,coords:p});
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const m=new T.Mesh(g,mat);m.position.set(x,0,z);group.add(m)
   }
-  island(0,-1030,900,2140,0,70,true);
-  for(const args of [[-3700,-2250,2240,2680,1230],[-1920,-3810,1400,1750,870],
-    [-4590,1200,2400,1880,1530],[3390,-1440,1600,2280,1100],[2820,3020,2170,1770,1450],
-    [0,4400,1490,900,780],[-2580,2470,1600,1100,680],[4050,-4300,1710,1630,780]]){
-    island(...args,88)
+
+  for(const args of [[-3700,-2250,2240,2680,1230],[-2320,-4100,1350,1700,970],
+    [-4770,1260,1320,1650,1530],[3390,-1440,1600,2280,1100],[2970,3340,1870,1630,1450],
+    [-2530,3030,1600,1100,880],[4050,-4300,1710,1630,780]]){
+    island(...args,62)
   }
   return group
 }
@@ -292,7 +312,7 @@ function atmosphere(scene){
       gl_FragColor=vec4(col,1.);
     }`
   }));
-  sky.renderOrder=-2;scene.add(sky);
+  sky.renderOrder=5;scene.add(sky);
   const ocean=new T.Mesh(new T.PlaneGeometry(28000,28000),new T.ShaderMaterial({
     uniforms,vertexShader,fragmentShader:`
     varying vec3 v;
@@ -311,7 +331,7 @@ function atmosphere(scene){
       gl_FragColor=vec4(c,1.);
     }`
   }));
-  ocean.rotation.x=-PI/2;ocean.position.y=-12;scene.add(ocean);
+  ocean.renderOrder=4;ocean.rotation.x=-PI/2;ocean.position.y=-12;scene.add(ocean);
   return (cam,dt)=>{
     uniforms.time.value+=dt;sky.position.copy(cam.position);
     ocean.position.x=cam.position.x;ocean.position.z=cam.position.z
@@ -320,6 +340,7 @@ function atmosphere(scene){
 export async function makeWorld(scene,aircraft,apronMaterials){
   scene.fog=new T.FogExp2(0xbde2fa,.000265);
   const air=atmosphere(scene);
+  const islands=await makeIslands(scene);
   const land=scenery(),field=airfield(),tiles=[];
   for(let x of [0,10000])for(let z of [0,10000]){
     const terrain=land.clone(),airport=field.clone();
@@ -356,14 +377,18 @@ export async function makeWorld(scene,aircraft,apronMaterials){
   }
   return (camera,dt)=>{
     const p=camera.position;
-    air(camera,dt);
+    air(camera,dt);islands(camera,dt);
     parked.position.set(Math.round(p.x/10000)*10000,0,Math.round(p.z/10000)*10000);
     parked.visible=parked.position.distanceTo(p)<1300;
     for(let {x,z,terrain,airport} of tiles){
       const dx=wrap(x-p.x),dz=wrap(z-p.z);
       terrain.position.set(p.x+dx,0,p.z+dz);
       terrain.visible=hypot(dx,dz)<13600;
-      airport.position.copy(terrain.position);airport.visible=hypot(dx,dz-1030)<8300
+      for(const child of terrain.children){
+        const dist=hypot(dx+child.position.x,dz+child.position.z);
+        child.visible=dist<(child.userData.range||8500)
+      }
+      airport.position.copy(terrain.position);airport.visible=hypot(dx,dz-1030)<4320
     }
     for(let item of clouds){
       const {x,y,z,cloud}=item,dx=wrap(x-p.x),dz=wrap(z-p.z),r=hypot(dx,dz);

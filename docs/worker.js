@@ -1,7 +1,7 @@
 const prefix='little-flight-'+self.registration.scope+'-';
-const current=prefix+'1';
+const current=prefix+'2';
 const files=['./','index.html','manifest.webmanifest','style.css','game.js','engine.js',
-  'fleet.js','world.js','nunito.woff2','concorde.glb','icon180.png','icon192.png','icon512.png',
+  'fleet.js','world.js','islands.js','rail.js','rail.bin','nunito.woff2','concorde.glb','icon180.png','icon192.png','icon512.png',
   'cloud0.webp','cloud1.webp','cloud2.webp','cloud3.webp'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(current).then(c=>c.addAll(files.map(path=>new Request(path,{cache:'reload'}))))
